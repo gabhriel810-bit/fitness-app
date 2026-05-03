@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>피트니스 회원 등록/탈퇴 시스템</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#f7f5f0">
+<meta name="application-name" content="피트니스 회원 등록/탈퇴">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="피트니스 회원">
+<link rel="apple-touch-icon" href="icon.svg">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;900&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#f7f5f0; --surface:#fffcf7; --card:#ffffff; --border:#e5e0d8;
+    --accent:#3b6fd9; --accent2:#6b5bb8; --gold:#b45309;
+    --danger:#d93a5a; --success:#059669; --text:#1f1f1f; --muted:#6b6560;
+    --table-head:#ebe7df; --row-alt:#faf8f5;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:'Noto Sans KR',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; flex-direction:column; align-items:center; }
+
+  /* HEADER */
+  header { width:100%; padding:22px 48px 16px; background:linear-gradient(180deg,#faf9f5,#f3efe6); border-bottom:1px solid var(--border); display:flex; align-items:center; gap:18px; }
+  .logo-badge { width:44px; height:44px; border-radius:12px; flex-shrink:0; background:linear-gradient(135deg,var(--accent),var(--accent2)); display:flex; align-items:center; justify-content:center; font-size:22px; box-shadow:0 4px 18px rgba(59,111,217,0.22); }
+  .header-titles h1 { font-size:19px; font-weight:700; letter-spacing:-0.5px; background:linear-gradient(90deg,#1a1a1a,#3d5a8a); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+  .header-titles p { font-size:11px; color:var(--muted); margin-top:2px; font-family:'IBM Plex Mono',monospace; }
+  .brand-tag { margin-left:auto; font-size:10px; color:var(--muted); font-family:'IBM Plex Mono',monospace; letter-spacing:1px; text-transform:uppercase; border:1px solid var(--border); padding:4px 10px; border-radius:6px; white-space:nowrap; }
+
+  /* NAV */
+  .nav-tabs { width:100%; background:var(--surface); border-bottom:1px solid var(--border); display:flex; padding:0 24px; }
+  .nav-tab { padding:13px 22px; font-size:13px; font-weight:600; cursor:pointer; color:var(--muted); border-bottom:2px solid transparent; transition:all 0.18s; user-select:none; white-space:nowrap; }
+  .nav-tab:hover { color:var(--text); }
+  .nav-tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+  .nav-tab.danger-tab { }
+  .nav-tab.danger-tab.active { color:var(--danger); border-bottom-color:var(--danger); }
+
+  /* MAIN */
+  main { width:100%; max-width:1160px; padding:28px 20px 60px; display:flex; flex-direction:column; gap:22px; }
+  .panel { display:none; flex-direction:column; gap:22px; }
+  .panel.active { display:flex; }
+
+  /* HOME SCREEN */
+  .home-screen { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:60px 20px; gap:32px; }
+  .home-title { font-size:22px; font-weight:700; color:var(--text); text-align:center; }
+  .home-subtitle { font-size:14px; color:var(--muted); text-align:center; margin-top:-20px; }
+  .home-btns { display:flex; gap:20px; flex-wrap:wrap; justify-content:center; }
+  .home-btn {
+    border-radius:18px; border:1.5px solid var(--border);
+    background:var(--card); cursor:pointer; transition:all 0.2s; text-align:center;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .home-btn:hover { transform:translateY(-4px); }
+  .home-btn.reg:hover { border-color:var(--accent); box-shadow:0 8px 28px rgba(59,111,217,0.14); }
+  .home-btn.withdraw:hover { border-color:var(--danger); box-shadow:0 8px 28px rgba(217,58,90,0.12); }
+  .home-btn-icon { font-size:40px; }
+  .home-btn-title { font-size:16px; font-weight:700; }
+  .home-btn.reg .home-btn-title { color:var(--accent); }
+  .home-btn.withdraw .home-btn-title { color:var(--danger); }
+  .home-btn-desc { font-size:12px; color:var(--muted); line-height:1.5; }
+
+  /* CARD */
+  .card { background:var(--card); border:1px solid var(--border); border-radius:16px; overflow:hidden; }
+  .card-header { padding:15px 22px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:10px; }
+  .card-header .icon { font-size:16px; }
+  .card-header h2 { font-size:14px; font-weight:600; }
+  .card-header .badge { margin-left:auto; font-size:10px; font-family:'IBM Plex Mono',monospace; background:rgba(59,111,217,0.1); color:var(--accent); border:1px solid rgba(59,111,217,0.22); padding:3px 10px; border-radius:20px; }
+  .card-header .badge-danger { margin-left:auto; font-size:10px; font-family:'IBM Plex Mono',monospace; background:rgba(217,58,90,0.08); color:var(--danger); border:1px solid rgba(217,58,90,0.22); padding:3px 10px; border-radius:20px; }
+  .card-body { padding:22px; }
+
+  /* FIELDS */
+  .meta-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:13px; }
+  .field label { display:block; font-size:10px; color:var(--muted); margin-bottom:5px; font-weight:600; letter-spacing:0.6px; text-transform:uppercase; }
+  .field input, .field select { width:100%; padding:9px 12px; background:var(--surface); border:1px solid var(--border); border-radius:8px; color:var(--text); font-size:13px; font-family:'Noto Sans KR',sans-serif; transition:border-color 0.2s,box-shadow 0.2s; outline:none; }
+  .field input:focus, .field select:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(59,111,217,0.12); }
+  .field input:disabled, .field select:disabled { opacity:0.45; cursor:not-allowed; background:#f0ece4; }
+  .field select option { background:#ffffff; color:var(--text); }
+
+  /* MONTH PILLS */
+  .pill-label { font-size:10px; color:var(--muted); font-weight:600; letter-spacing:0.6px; text-transform:uppercase; margin-bottom:9px; }
+  .month-pills { display:flex; flex-wrap:wrap; gap:7px; }
+  .month-pill { padding:7px 16px; border-radius:22px; font-size:13px; font-weight:600; border:1.5px solid var(--border); background:var(--surface); color:var(--muted); cursor:pointer; transition:all 0.15s; user-select:none; }
+  .month-pill:hover { border-color:var(--accent); color:var(--accent); }
+  .month-pill.selected { background:linear-gradient(135deg,var(--accent),var(--accent2)); border-color:transparent; color:#fff; box-shadow:0 3px 14px rgba(59,111,217,0.28); }
+  .month-pill.danger:hover { border-color:var(--danger); color:var(--danger); }
+  .month-pill.danger.selected { background:linear-gradient(135deg,var(--danger),#b91c3c); border-color:transparent; color:#fff; box-shadow:0 3px 14px rgba(217,58,90,0.28); }
+  .month-pill.disabled-month { opacity:0.3; cursor:not-allowed; pointer-events:none; }
+  .quick-btns { display:flex; gap:7px; margin-top:9px; flex-wrap:wrap; }
+  .quick-btn { padding:4px 11px; border-radius:6px; font-size:11px; font-weight:600; border:1px solid var(--border); background:var(--surface); color:var(--muted); cursor:pointer; transition:all 0.14s; }
+  .quick-btn:hover { border-color:var(--accent2); color:var(--accent2); }
+  .pill-hint { font-size:11px; color:var(--muted); margin-top:8px; line-height:1.6; }
+  .pill-hint span { color:var(--gold); font-weight:700; font-family:'IBM Plex Mono',monospace; }
+  .pill-hint.danger-hint span { color:var(--danger); }
+
+  /* YEAR SELECTOR */
+  .year-selector { display:inline-flex; align-items:center; border:1.5px solid var(--border); border-radius:9px; overflow:hidden; background:var(--surface); }
+  .year-arrow { width:36px; height:38px; background:none; border:none; color:var(--muted); font-size:20px; cursor:pointer; transition:all 0.15s; display:flex; align-items:center; justify-content:center; }
+  .year-arrow:hover:not(:disabled) { background:rgba(59,111,217,0.1); color:var(--accent); }
+  .year-arrow:disabled { opacity:0.25; cursor:not-allowed; }
+  .year-display { min-width:110px; text-align:center; font-size:14px; font-weight:700; color:var(--text); padding:0 10px; border-left:1px solid var(--border); border-right:1px solid var(--border); font-family:'IBM Plex Mono',monospace; line-height:38px; }
+
+  /* ENTRY FORM */
+  .entry-grid { display:grid; grid-template-columns:110px 110px 1fr 1fr 140px 100px; gap:10px; align-items:end; margin-bottom:10px; }
+
+  /* BUTTONS */
+  .btn { padding:9px 18px; border-radius:8px; border:none; font-family:'Noto Sans KR',sans-serif; font-size:13px; font-weight:600; cursor:pointer; transition:all 0.17s; white-space:nowrap; }
+  .btn-add { background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; box-shadow:0 4px 16px rgba(59,111,217,0.22); }
+  .btn-add:hover { transform:translateY(-1px); box-shadow:0 6px 22px rgba(59,111,217,0.32); }
+  .btn-export { background:linear-gradient(135deg,var(--success),#047857); color:#fff; font-size:14px; padding:13px 28px; box-shadow:0 4px 18px rgba(5,150,105,0.2); }
+  .btn-export:hover { transform:translateY(-1px); box-shadow:0 8px 26px rgba(5,150,105,0.28); }
+  .btn-export:disabled { opacity:0.35; cursor:not-allowed; transform:none; }
+  .btn-secondary { background:rgba(59,111,217,0.08); color:var(--accent); border:1px solid rgba(59,111,217,0.22); font-size:13px; padding:10px 16px; }
+  .btn-secondary:hover { background:rgba(59,111,217,0.14); }
+  .btn-danger { background:rgba(217,58,90,0.08); color:var(--danger); border:1px solid rgba(217,58,90,0.22); font-size:13px; padding:10px 16px; }
+  .btn-danger:hover { background:rgba(217,58,90,0.14); }
+  .btn-clear { background:rgba(217,58,90,0.06); color:var(--danger); border:1px solid rgba(217,58,90,0.18); font-size:13px; padding:10px 16px; }
+  .btn-clear:hover { background:rgba(217,58,90,0.12); }
+  .btn-del { background:rgba(217,58,90,0.06); color:var(--danger); border:1px solid rgba(217,58,90,0.18); padding:5px 10px; border-radius:6px; font-size:11px; cursor:pointer; font-weight:600; transition:all 0.14s; }
+  .btn-del:hover { background:rgba(217,58,90,0.14); }
+  .btn-back { background:rgba(107,101,96,0.06); color:var(--muted); border:1px solid var(--border); font-size:13px; padding:9px 16px; }
+  .btn-back:hover { color:var(--text); background:rgba(107,101,96,0.1); }
+
+  /* TABLE */
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  thead tr { background:var(--table-head); }
+  th { padding:10px 13px; text-align:left; font-size:10px; font-weight:600; color:var(--muted); letter-spacing:0.6px; text-transform:uppercase; border-bottom:1px solid var(--border); white-space:nowrap; }
+  td { padding:10px 13px; border-bottom:1px solid rgba(0,0,0,0.06); }
+  tr:nth-child(even) td { background:var(--row-alt); }
+  tr:hover td { background:rgba(59,111,217,0.05); }
+  .mono { font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:var(--muted); }
+  .month-tags { display:flex; flex-wrap:wrap; gap:4px; }
+  .month-tag { font-size:10px; font-weight:700; padding:2px 8px; border-radius:10px; background:rgba(59,111,217,0.1); color:var(--accent); border:1px solid rgba(59,111,217,0.2); font-family:'IBM Plex Mono',monospace; }
+  .month-tag.withdrawn { background:rgba(217,58,90,0.08); color:var(--danger); border-color:rgba(217,58,90,0.22); text-decoration:line-through; }
+  .empty-state { text-align:center; padding:44px 0; color:var(--muted); font-size:14px; }
+  .empty-state .emoji { font-size:34px; display:block; margin-bottom:10px; }
+
+  /* SUMMARY BAR */
+  .summary-bar { display:flex; align-items:center; gap:18px; padding:14px 22px; background:var(--surface); border-top:1px solid var(--border); flex-wrap:wrap; }
+  .stat { display:flex; flex-direction:column; gap:1px; }
+  .stat-label { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:0.5px; }
+  .stat-value { font-size:20px; font-weight:700; font-family:'IBM Plex Mono',monospace; }
+  .stat-value.gold { color:var(--gold); }
+  .stat-value.blue { color:var(--accent); }
+  .divider-v { width:1px; height:32px; background:var(--border); }
+  .bar-actions { margin-left:auto; display:flex; gap:10px; align-items:center; }
+
+  /* EXPORT GRID */
+  .export-month-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:12px; margin-bottom:20px; }
+  .export-month-card { border:1.5px solid var(--border); border-radius:12px; padding:14px 12px; text-align:center; cursor:pointer; background:var(--surface); transition:all 0.18s; user-select:none; }
+  .export-month-card:hover { border-color:var(--accent); background:rgba(59,111,217,0.04); }
+  .export-month-card.selected { border-color:var(--accent); background:rgba(59,111,217,0.09); }
+  .emc-month { font-size:17px; font-weight:800; color:var(--text); margin-bottom:4px; }
+  .export-month-card.selected .emc-month { color:var(--accent); }
+  .emc-count { font-size:11px; color:var(--muted); }
+  .emc-check { font-size:15px; margin-top:5px; opacity:0; transition:opacity 0.15s; }
+  .export-month-card.selected .emc-check { opacity:1; }
+  .export-preview { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:16px 18px; margin-bottom:20px; }
+  .ep-label { font-size:10px; color:var(--muted); font-weight:600; letter-spacing:0.6px; text-transform:uppercase; margin-bottom:6px; }
+  .ep-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .ep-chip { font-size:12px; font-weight:700; padding:3px 10px; border-radius:8px; background:rgba(180,83,9,0.1); color:var(--gold); border:1px solid rgba(180,83,9,0.2); font-family:'IBM Plex Mono',monospace; }
+  .ep-empty { color:var(--muted); font-style:italic; font-size:13px; }
+
+  /* WITHDRAW MEMBER SELECTOR */
+  .withdraw-member-list { display:flex; flex-direction:column; gap:8px; margin-bottom:18px; }
+  .withdraw-member-item { display:flex; align-items:center; gap:14px; padding:13px 16px; background:var(--surface); border:1.5px solid var(--border); border-radius:10px; cursor:pointer; transition:all 0.16s; }
+  .withdraw-member-item:hover { border-color:var(--danger); background:rgba(217,58,90,0.04); }
+  .withdraw-member-item.selected { border-color:var(--danger); background:rgba(217,58,90,0.07); }
+  .wmi-radio { width:16px; height:16px; border-radius:50%; border:2px solid var(--border); flex-shrink:0; transition:all 0.15s; }
+  .withdraw-member-item.selected .wmi-radio { border-color:var(--danger); background:var(--danger); box-shadow:0 0 0 3px rgba(217,58,90,0.18); }
+  .wmi-info { flex:1; }
+  .wmi-name { font-size:14px; font-weight:700; }
+  .wmi-sub { font-size:11px; color:var(--muted); margin-top:2px; font-family:'IBM Plex Mono',monospace; }
+  .wmi-months { display:flex; flex-wrap:wrap; gap:3px; margin-top:5px; }
+  .wmi-already { font-size:11px; color:var(--danger); margin-left:auto; }
+
+  /* INFO BOX */
+  .info-box { background:rgba(217,58,90,0.06); border:1px solid rgba(217,58,90,0.18); border-radius:8px; padding:10px 14px; font-size:12px; color:#9f1239; margin-bottom:16px; line-height:1.6; }
+
+  /* TOAST */
+  #toast { position:fixed; bottom:24px; right:24px; background:#d1fae5; color:#065f46; padding:11px 20px; border-radius:10px; font-size:13px; font-weight:600; border:1px solid #a7f3d0; box-shadow:0 4px 20px rgba(0,0,0,0.08); transform:translateY(70px); opacity:0; transition:all 0.3s cubic-bezier(0.34,1.56,0.64,1); z-index:999; pointer-events:none; }
+  #toast.show { transform:translateY(0); opacity:1; }
+  #toast.red { background:#ffe4e6; color:#9f1239; border-color:#fecdd3; }
+
+  @media (max-width:700px) {
+    .entry-grid { grid-template-columns:1fr 1fr; }
+    header { padding:16px; }
+    .brand-tag { display:none; }
+    main { padding:18px 12px 48px; }
+    .home-btn { width:150px; padding:24px 14px; }
+    .home-btn-icon { font-size:30px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-badge">💪</div>
+  <div class="header-titles">
+    <h1>피트니스 회원 등록/탈퇴 시스템</h1>
+    <p>HARNESS ENGINEERING · PAYROLL DEDUCTION MANAGER</p>
+  </div>
+  <div class="brand-tag">Harness Eng.</div>
+</header>
+
+<div class="nav-tabs">
+  <div class="nav-tab active" onclick="switchTab('home')">🏠 홈</div>
+  <div class="nav-tab" onclick="switchTab('register')">① 회원 등록</div>
+  <div class="nav-tab danger-tab" onclick="switchTab('withdraw')">② 회원 탈퇴</div>
+  <div class="nav-tab" onclick="switchTab('export')">③ 월별 엑셀 출력</div>
+</div>
+
+<main>
+
+<!-- ══ HOME ══ -->
+<div class="panel active" id="panel-home">
+  <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; padding:80px 20px; gap:40px;">
+    <div style="text-align:center;">
+      <div style="font-size:22px; font-weight:700; color:#1f1f1f;">무엇을 하시겠습니까?</div>
+      <div style="font-size:14px; color:#6b6560; margin-top:8px;">원하는 작업을 선택하세요</div>
+    </div>
+    <div style="display:flex; flex-direction:row; gap:12px;">
+      <button onclick="switchTab('register')" style="width:110px; height:48px; border-radius:10px; border:1.5px solid #3b6fd9; background:rgba(59,111,217,0.08); color:#3b6fd9; font-size:14px; font-weight:700; cursor:pointer; font-family:inherit;">회원 등록</button>
+      <button onclick="switchTab('withdraw')" style="width:110px; height:48px; border-radius:10px; border:1.5px solid #d93a5a; background:rgba(217,58,90,0.08); color:#d93a5a; font-size:14px; font-weight:700; cursor:pointer; font-family:inherit;">회원 탈퇴</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ REGISTER ══ -->
+<div class="panel" id="panel-register">
+
+  <!-- 기본 설정 (숨김) -->
+  <div style="display:none">
+    <input type="number" id="year" value="26" min="20" max="99">
+    <input type="number" id="monthlyFee" value="20000" step="1000">
+    <input type="text" id="groupName" value="커머스 계">
+  </div>
+
+  <!-- 회원 등록 -->
+  <div class="card">
+    <div class="card-header"><span class="icon">👤</span><h2>회원 등록</h2><span class="badge">MEMBER INPUT</span></div>
+    <div class="card-body">
+
+      <!-- 연월 선택 -->
+      <div style="margin-bottom:20px">
+        <div class="pill-label">📅 등록 연도와 월을 선택하세요</div>
+        <div style="margin-bottom:12px">
+          <div class="year-selector">
+            <button class="year-arrow" onclick="shiftYear(-1,'reg')" id="regYearPrevBtn">&#8249;</button>
+            <div class="year-display" id="regYearDisplay"></div>
+            <button class="year-arrow" onclick="shiftYear(1,'reg')" id="regYearNextBtn">&#8250;</button>
+          </div>
+        </div>
+        <div class="month-pills" id="regMonthPills"></div>
+        <div class="quick-btns">
+          <button class="quick-btn" onclick="regSelectAll()">전체</button>
+          <button class="quick-btn" onclick="regClearMonths()">초기화</button>
+        </div>
+        <div class="pill-hint" id="regMonthHint"></div>
+      </div>
+
+      <!-- 입력 폼 -->
+      <div class="entry-grid">
+        <div class="field">
+          <label>사번</label>
+          <input type="text" id="in_sabun" placeholder="여섯자리입력" maxlength="6" oninput="validateSabun()">
+          <div id="sabun-error" style="font-size:10px;color:var(--danger);margin-top:4px;display:none;">숫자 여섯자리를 입력해주세요</div>
+        </div>
+        <div class="field"><label>성명</label><input type="text" id="in_name" placeholder="홍길동"></div>
+        <div class="field"><label>부서</label><input type="text" id="in_dept" placeholder="소속부서입력"></div>
+        <div class="field">
+          <label>구분</label>
+          <select id="in_emptype" onchange="onEmptypeChange()">
+            <option value="경영리더(임원)">경영리더(임원)</option>
+            <option value="정규직" selected>정규직</option>
+            <option value="쇼호스트(자유직)">쇼호스트(자유직)</option>
+            <option value="기타">기타</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>직급</label>
+          <select id="in_rank">
+            <option value="">선택</option>
+            <option value="방송전문직">방송전문직</option>
+            <option value="G2">G2</option><option value="G3">G3</option>
+            <option value="G4">G4</option><option value="G5">G5</option>
+            <option value="G6">G6</option><option value="G7">G7</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>운동지도</label>
+          <select id="in_coaching">
+            <option value="비희망">비희망</option>
+            <option value="희망">희망</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex; justify-content:center; margin:16px 0 4px;">
+        <button class="btn btn-add" onclick="addMember()" style="padding:12px 48px; font-size:14px;">회원등록신청</button>
+      </div>
+
+      <!-- 목록 -->
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>#</th><th>사번</th><th>성명</th><th>부서</th><th>직급</th><th>구분</th><th>운동지도</th>
+            <th>신청일</th><th>등록 월</th><th>탈퇴 월</th>
+          </tr></thead>
+          <tbody id="memberTableBody">
+            <tr><td colspan="10"><div class="empty-state"><span class="emoji">📋</span>월을 선택하고 회원 정보를 입력하세요</div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="summary-bar">
+      <div class="stat"><span class="stat-label">총 등록 인원</span><span class="stat-value blue" id="totalCount">0</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ WITHDRAW ══ -->
+<div class="panel" id="panel-withdraw">
+  <div class="card">
+    <div class="card-header"><span class="icon">🚪</span><h2>회원 탈퇴 처리</h2><span class="badge-danger">WITHDRAWAL</span></div>
+    <div class="card-body">
+
+      <div class="info-box">⚠️ 탈퇴신청 시 <strong>다음 달부터</strong> 공제에서 자동 제외됩니다.</div>
+
+      <!-- 회원 선택 + 탈퇴신청 버튼 -->
+      <div class="pill-label" style="margin-bottom:10px">탈퇴할 회원을 선택하세요</div>
+      <div id="withdrawMemberList">
+        <div class="empty-state" style="padding:24px 0"><span class="emoji" style="font-size:26px;margin-bottom:6px">👤</span>등록된 회원이 없습니다</div>
+      </div>
+
+      <!-- 탈퇴 현황 -->
+      <div style="margin-top:28px">
+        <div class="pill-label" style="margin-bottom:10px">탈퇴 처리 현황</div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>#</th><th>사번</th><th>성명</th><th>부서</th><th>구분</th><th>탈퇴신청일</th><th>탈퇴 적용 월</th>
+            </tr></thead>
+            <tbody id="withdrawHistoryBody">
+              <tr><td colspan="6"><div class="empty-state" style="padding:28px 0"><span class="emoji" style="font-size:26px;display:block;margin-bottom:8px">📋</span>탈퇴 처리 내역이 없습니다</div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ══ EXPORT ══ -->
+<div class="panel" id="panel-export">
+  <div class="card">
+    <div class="card-header"><span class="icon">📅</span><h2>출력할 월 선택</h2><span class="badge">EXPORT BY MONTH</span></div>
+    <div class="card-body">
+      <div style="margin-bottom:14px; font-size:13px; color:var(--muted)">엑셀로 뽑을 <strong style="color:var(--text)">월</strong>을 선택하고 미리보기를 확인하세요.</div>
+      <div class="export-month-grid" id="exportMonthGrid"></div>
+      <div class="export-preview">
+        <div class="ep-label">선택된 월</div>
+        <div class="ep-row" id="exportPreviewRow"><span class="ep-empty">출력할 월을 위에서 선택하세요</span></div>
+      </div>
+      <div style="display:flex; gap:12px; flex-wrap:wrap">
+        <button class="btn btn-export" id="previewBtn" onclick="showPreview()" disabled>🔍 미리보기</button>
+        <button class="btn btn-secondary" onclick="selectAllExportMonths()">전체 선택</button>
+        <button class="btn btn-clear" onclick="clearExportMonths()">선택 초기화</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ PREVIEW MODAL ══ -->
+<div id="previewModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(45,42,36,0.35); z-index:1000; overflow-y:auto;">
+  <div style="max-width:900px; margin:24px auto; padding:16px;">
+    <div style="background:#fffcf7; border-radius:16px; overflow:hidden; border:1px solid #e5e0d8; box-shadow:0 24px 48px rgba(0,0,0,0.12);">
+      <!-- Modal Header -->
+      <div style="padding:18px 24px; border-bottom:1px solid #e5e0d8; display:flex; align-items:center; justify-content:space-between; background:linear-gradient(180deg,#faf9f5,#f5f1ea);">
+        <div style="font-size:16px; font-weight:700; color:#1f1f1f;">📊 엑셀 미리보기</div>
+        <div style="display:flex; gap:10px;">
+          <button onclick="exportExcel()" style="padding:9px 22px; border-radius:8px; border:none; background:linear-gradient(135deg,#059669,#047857); color:#fff; font-size:13px; font-weight:700; cursor:pointer; font-family:inherit;">💾 저장 (엑셀 다운로드)</button>
+          <button onclick="closePreview()" style="padding:9px 16px; border-radius:8px; border:1px solid #e5e0d8; background:#ffffff; color:#6b6560; font-size:13px; font-weight:600; cursor:pointer; font-family:inherit;">✕ 닫기</button>
+        </div>
+      </div>
+      <!-- Modal Body -->
+      <div id="previewBody" style="padding:24px; overflow-x:auto; background:#faf9f5;"></div>
+    </div>
+  </div>
+</div>
+
+</main>
+<div id="toast"></div>
+
+<script>
+/* ══════════════════════════════════════
+   STATE
+══════════════════════════════════════ */
+let members   = []; // { sabun,name,dept,rank,emptype,coaching, months:Set<"YYYY-M">, withdrawn:Set<"YYYY-M"> }
+let regSelected  = new Set();   // "YYYY-M" keys for registration
+let expSelected  = new Set();   // "YYYY-M" keys for export
+let regYear   = null;
+let wdYear    = null;
+let wdSelected   = null;        // sabun of selected member for withdrawal
+let wdMonth   = null;           // "YYYY-M" key chosen for withdrawal
+
+const MONTHS = [1,2,3,4,5,6,7,8,9,10,11,12];
+const STORAGE_KEY = 'fitness-deduction-state-v1';
+
+function saveState() {
+  const yEl = document.getElementById('year');
+  const feeEl = document.getElementById('monthlyFee');
+  const gEl = document.getElementById('groupName');
+  const payload = {
+    members: members.map(m => ({
+      sabun: m.sabun, name: m.name, dept: m.dept, rank: m.rank, emptype: m.emptype, coaching: m.coaching,
+      registeredAt: m.registeredAt, withdrawFrom: m.withdrawFrom, withdrawAppliedAt: m.withdrawAppliedAt,
+      months: [...m.months], withdrawn: [...m.withdrawn]
+    })),
+    regSelected: [...regSelected],
+    expSelected: [...expSelected],
+    regYear, wdYear,
+    yearSetting: yEl ? yEl.value : '26',
+    monthlyFeeSetting: feeEl ? feeEl.value : '20000',
+    groupNameSetting: gEl ? gEl.value : '커머스 계'
+  };
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(payload)); } catch (e) { /* quota */ }
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    const data = JSON.parse(raw);
+    if (!Array.isArray(data.members)) return false;
+    members = data.members.map(m => ({
+      sabun: m.sabun, name: m.name, dept: m.dept, rank: m.rank || '', emptype: m.emptype, coaching: m.coaching,
+      registeredAt: m.registeredAt, withdrawFrom: m.withdrawFrom, withdrawAppliedAt: m.withdrawAppliedAt,
+      months: new Set(m.months || []), withdrawn: new Set(m.withdrawn || [])
+    }));
+    regSelected = new Set(data.regSelected || []);
+    expSelected = new Set(data.expSelected || []);
+    if (typeof data.regYear === 'number') regYear = data.regYear;
+    if (typeof data.wdYear === 'number') wdYear = data.wdYear;
+    const yEl = document.getElementById('year');
+    const feeEl = document.getElementById('monthlyFee');
+    const gEl = document.getElementById('groupName');
+    if (data.yearSetting != null && yEl) yEl.value = String(data.yearSetting);
+    if (data.monthlyFeeSetting != null && feeEl) feeEl.value = String(data.monthlyFeeSetting);
+    if (data.groupNameSetting != null && gEl) gEl.value = String(data.groupNameSetting);
+    return true;
+  } catch (e) { return false; }
+}
+
+/* ══════════════════════════════════════
+   HELPERS
+══════════════════════════════════════ */
+function getBaseYear() { return 2000 + parseInt(document.getElementById('year').value || '26'); }
+function getFee()      { return parseInt(document.getElementById('monthlyFee').value) || 20000; }
+function fmt(n)        { return n.toLocaleString('ko-KR'); }
+function v(id)         { return document.getElementById(id).value.trim(); }
+
+// Today's YYYY-M key
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${d.getMonth()+1}`;
+}
+function nextMonthKey() {
+  const d = new Date();
+  let y = d.getFullYear(), m = d.getMonth()+2;
+  if (m > 12) { m=1; y++; }
+  return `${y}-${m}`;
+}
+function keyToInt(key) { const [y,m]=key.split('-'); return parseInt(y)*100+parseInt(m); }
+
+/* ══════════════════════════════════════
+   TAB SWITCH
+══════════════════════════════════════ */
+function switchTab(tab) {
+  ['home','register','withdraw','export'].forEach((t,i) => {
+    document.getElementById('panel-'+t).classList.toggle('active', t===tab);
+    document.querySelectorAll('.nav-tab')[i].classList.toggle('active', t===tab);
+  });
+  if (tab==='withdraw') { renderWithdrawPanel(); renderWithdrawHistory(); }
+  if (tab==='export')   renderExportGrid();
+}
+
+/* ══════════════════════════════════════
+   YEAR SELECTOR (shared for reg & wd)
+══════════════════════════════════════ */
+function shiftYear(dir, mode) {
+  const base = getBaseYear();
+  if (mode==='reg') {
+    const next = regYear + dir;
+    if (next < base || next > base+2) return;
+    regYear = next;
+    updateYearDisplay('reg');
+    buildMonthPills('reg');
+    saveState();
+  } else {
+    const next = wdYear + dir;
+    if (next < base || next > base+2) return;
+    wdYear = next;
+    updateYearDisplay('wd');
+    buildMonthPills('wd');
+    saveState();
+  }
+}
+
+function updateYearDisplay(mode) {
+  const base = getBaseYear();
+  if (mode==='reg') {
+    const el = document.getElementById('regYearDisplay');
+    if (!el) return;
+    el.textContent = regYear + (regYear===base ? '년 (올해)' : '년');
+    document.getElementById('regYearPrevBtn').disabled = regYear <= base;
+    document.getElementById('regYearNextBtn').disabled = regYear >= base+2;
+  } else {
+    const el = document.getElementById('wdYearDisplay');
+    if (!el) return;
+    el.textContent = wdYear + (wdYear===base ? '년 (올해)' : '년');
+    document.getElementById('wdYearPrevBtn').disabled = wdYear <= base;
+    document.getElementById('wdYearNextBtn').disabled = wdYear >= base+2;
+  }
+}
+
+/* ══════════════════════════════════════
+   REGISTER — month pills
+══════════════════════════════════════ */
+function buildMonthPills(mode) {
+  if (mode==='reg') {
+    const wrap = document.getElementById('regMonthPills');
+    wrap.innerHTML = '';
+    MONTHS.forEach(m => {
+      const key = `${regYear}-${m}`;
+      const p = document.createElement('div');
+      p.className = 'month-pill' + (regSelected.has(key) ? ' selected' : '');
+      p.textContent = m+'월';
+      p.onclick = () => { regSelected.has(key) ? regSelected.delete(key) : regSelected.add(key); buildMonthPills('reg'); saveState(); };
+      wrap.appendChild(p);
+    });
+    updateRegHint();
+  } else {
+    buildWdMonthPills();
+  }
+}
+
+function regSelectAll() {
+  MONTHS.forEach(m => regSelected.add(`${regYear}-${m}`));
+  buildMonthPills('reg');
+  saveState();
+}
+function regClearMonths() {
+  regSelected.clear();
+  buildMonthPills('reg');
+  saveState();
+}
+function updateRegHint() {
+  const hint = document.getElementById('regMonthHint');
+  if (!regSelected.size) { hint.innerHTML=''; return; }
+  const sorted = [...regSelected].sort((a,b)=>keyToInt(a)-keyToInt(b));
+  const byYear = {};
+  sorted.forEach(k=>{ const [y,mo]=k.split('-'); (byYear[y]=byYear[y]||[]).push(mo+'월'); });
+  const parts = Object.keys(byYear).sort().map(y=>`<span>${y}년 ${byYear[y].join('·')}</span>`);
+  hint.innerHTML = `선택: ${parts.join(' + ')} | 총 ${regSelected.size}개월`;
+}
+
+/* ══════════════════════════════════════
+   REGISTER — add member
+══════════════════════════════════════ */
+function onEmptypeChange() {
+  const isReg = document.getElementById('in_emptype').value === '정규직';
+  const r = document.getElementById('in_rank');
+  r.disabled = !isReg;
+  if (!isReg) r.value = '';
+}
+
+function validateSabun() {
+  const val = v('in_sabun');
+  const err = document.getElementById('sabun-error');
+  if (val.length > 0 && !/^\d{6}$/.test(val)) {
+    err.style.display = 'block';
+  } else {
+    err.style.display = 'none';
+  }
+}
+
+function addMember() {
+  if (!regSelected.size) { alert('먼저 등록할 연월을 선택해주세요.'); return; }
+  const sabun=v('in_sabun'), name=v('in_name'), dept=v('in_dept'), rank=v('in_rank');
+  const emptype=document.getElementById('in_emptype').value;
+  const coaching=document.getElementById('in_coaching').value;
+
+  if (!sabun || !/^\d{6}$/.test(sabun)) {
+    document.getElementById('sabun-error').style.display = 'block';
+    document.getElementById('in_sabun').focus();
+    return;
+  }
+  document.getElementById('sabun-error').style.display = 'none';
+  if (!name) { alert('성명은 필수입니다.'); return; }
+
+  const now = new Date();
+  const registeredAt = `${now.getFullYear()}.${String(now.getMonth()+1).padStart(2,'0')}.${String(now.getDate()).padStart(2,'0')}`;
+
+  const existing = members.find(m=>m.sabun===sabun);
+  if (existing) {
+    if (existing.withdrawFrom) {
+      // 탈퇴한 회원 재등록 → 새 행으로 추가 (이력 보존)
+      members.push({ sabun, name, dept, rank, emptype, coaching, registeredAt, months:new Set(regSelected), withdrawn:new Set() });
+    } else {
+      // 동일인 추가 월 등록
+      const before = existing.months.size;
+      regSelected.forEach(k=>existing.months.add(k));
+      if (existing.months.size===before) { alert(`사번 ${sabun}(${existing.name})은 선택한 연월에 이미 등록되어 있습니다.`); return; }
+    }
+  } else {
+    members.push({ sabun, name, dept, rank, emptype, coaching, registeredAt, months:new Set(regSelected), withdrawn:new Set() });
+  }
+  renderMemberTable();
+  ['in_sabun','in_name','in_dept'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('in_rank').value='';
+  document.getElementById('in_coaching').value='비희망';
+  document.getElementById('in_sabun').focus();
+  saveState();
+}
+
+function deleteMember(idx) { members.splice(idx,1); renderMemberTable(); saveState(); }
+
+function clearAll() {
+  if (!members.length) return;
+  if (!confirm('전체 목록을 초기화하시겠습니까?')) return;
+  members=[]; regSelected.clear(); expSelected.clear();
+  wdSelected=null; wdMonth=null;
+  renderMemberTable();
+  saveState();
+}
+
+/* ══════════════════════════════════════
+   RENDER MEMBER TABLE
+══════════════════════════════════════ */
+function renderMemberTable() {
+  const fee=getFee();
+  const tbody=document.getElementById('memberTableBody');
+  if (!members.length) {
+    tbody.innerHTML=`<tr><td colspan="10"><div class="empty-state"><span class="emoji">📋</span>월을 선택하고 회원 정보를 입력하세요</div></td></tr>`;
+    document.getElementById('totalCount').textContent='0';
+    return;
+  }
+  const etColor = {
+    '경영리더(임원)': {bg:'rgba(180,83,9,0.12)',color:'#b45309',border:'rgba(180,83,9,0.25)'},
+    '쇼호스트(자유직)':{bg:'rgba(59,111,217,0.1)',color:'#3b6fd9',border:'rgba(59,111,217,0.22)'},
+    '기타':           {bg:'rgba(217,58,90,0.08)',color:'#d93a5a',border:'rgba(217,58,90,0.22)'},
+    '정규직':         {bg:'rgba(100,95,90,0.08)',color:'#57534e',border:'rgba(100,95,90,0.18)'},
+  };
+  let html='';
+  members.forEach((m,i) => {
+    const sortedM = [...m.months].sort((a,b)=>keyToInt(a)-keyToInt(b));
+    const mChips = sortedM.map(k=>{ const[y,mo]=k.split('-'); return `<span class="month-tag">${y}.${mo}월</span>`; }).join('');
+    const wChips = m.withdrawn.size ? [...m.withdrawn].sort((a,b)=>keyToInt(a)-keyToInt(b)).map(k=>{ const[y,mo]=k.split('-'); return `<span class="month-tag withdrawn">${y}.${mo}월</span>`; }).join('') : '<span style="color:var(--muted);font-size:11px">없음</span>';
+    const et=m.emptype||'정규직';
+    const c=etColor[et]||etColor['정규직'];
+    const etBadge=`<span style="font-size:10px;font-weight:700;padding:2px 9px;border-radius:10px;background:${c.bg};color:${c.color};border:1px solid ${c.border};white-space:nowrap">${et}</span>`;
+    const coachBadge = m.coaching==='희망'
+      ? `<span style="font-size:10px;font-weight:700;padding:2px 9px;border-radius:10px;background:rgba(5,150,105,0.12);color:#047857;border:1px solid rgba(5,150,105,0.22)">희망</span>`
+      : `<span style="font-size:10px;font-weight:700;padding:2px 9px;border-radius:10px;background:rgba(107,101,96,0.1);color:#6b6560;border:1px solid rgba(107,101,96,0.2)">비희망</span>`;
+    // 실제 납부 개월 = 등록월 중 탈퇴월 이후 제외
+    const activeMonths = sortedM.filter(k => {
+      if (!m.withdrawn.size) return true;
+      const wdMin = Math.min(...[...m.withdrawn].map(keyToInt));
+      return keyToInt(k) < wdMin;
+    });
+    html += `<tr>
+      <td class="mono">${i+1}</td><td class="mono">${m.sabun}</td>
+      <td><strong>${m.name}</strong></td>
+      <td style="font-size:12px">${m.dept}</td>
+      <td style="font-size:12px">${m.rank}</td>
+      <td>${etBadge}</td><td>${coachBadge}</td>
+      <td class="mono" style="font-size:11px;white-space:nowrap">${m.registeredAt||'-'}</td>
+      <td><div class="month-tags">${mChips}</div></td>
+      <td><div class="month-tags">${wChips}</div></td>
+    </tr>`;
+  });
+  tbody.innerHTML=html;
+  document.getElementById('totalCount').textContent=members.length;
+}
+
+/* ══════════════════════════════════════
+   WITHDRAW PANEL
+══════════════════════════════════════ */
+function renderWithdrawPanel() {
+  const list = document.getElementById('withdrawMemberList');
+  if (!members.length) {
+    list.innerHTML='<div class="empty-state" style="padding:24px 0"><span class="emoji" style="font-size:26px;margin-bottom:6px">👤</span>등록된 회원이 없습니다</div>';
+    return;
+  }
+  list.innerHTML='';
+  members.forEach(m => {
+    const hasWd = !!m.withdrawFrom;
+
+    const div = document.createElement('div');
+    div.style.cssText='display:flex;align-items:center;gap:12px;padding:13px 16px;background:var(--surface);border:1.5px solid '+(hasWd?'rgba(217,58,90,0.28)':'var(--border)')+';border-radius:10px;margin-bottom:8px;';
+
+    const info = document.createElement('div');
+    info.style.cssText='flex:1;min-width:0';
+    const wdText = hasWd ? `<div style="font-size:11px;color:var(--danger);margin-top:4px;font-weight:600">탈퇴: ${m.withdrawFrom.split('-').join('년 ')}월부터</div>` : '';
+    const monthChips = [...m.months].sort((a,b)=>keyToInt(a)-keyToInt(b)).map(k=>{
+      const[y,mo]=k.split('-');
+      return `<span class="month-tag" style="font-size:9px">${y}.${mo}월</span>`;
+    }).join('');
+    info.innerHTML=`
+      <div style="font-size:14px;font-weight:700">${m.name} <span style="font-size:11px;color:var(--muted);font-weight:400">(${m.sabun})</span></div>
+      <div style="font-size:11px;color:var(--muted);margin-top:2px">${m.dept} · ${m.emptype}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:3px;margin-top:5px">${monthChips}</div>
+      ${wdText}`;
+
+    const btn = document.createElement('button');
+    btn.textContent = hasWd ? '탈퇴완료' : '탈퇴신청';
+    btn.style.cssText = hasWd
+      ? 'padding:7px 14px;border-radius:8px;border:1.5px solid var(--muted);background:rgba(107,101,96,0.08);color:var(--muted);font-size:12px;font-weight:700;cursor:default;white-space:nowrap;font-family:inherit;flex-shrink:0'
+      : 'padding:7px 14px;border-radius:8px;border:1.5px solid var(--danger);background:rgba(217,58,90,0.08);color:var(--danger);font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;font-family:inherit;flex-shrink:0';
+
+    if (!hasWd) {
+      btn.addEventListener('click', function() {
+        selectWithdrawMember(m.sabun);
+      });
+    }
+
+    div.appendChild(info);
+    div.appendChild(btn);
+    list.appendChild(div);
+  });
+}
+
+function selectWithdrawMember(sabun) {
+  const member = members.find(m => m.sabun === sabun);
+  if (!member) return;
+
+  const nk = nextMonthKey();
+  const [y, mo] = nk.split('-');
+
+  const now = new Date();
+  member.withdrawAppliedAt = `${now.getFullYear()}.${String(now.getMonth()+1).padStart(2,'0')}.${String(now.getDate()).padStart(2,'0')}`;
+  member.withdrawFrom = nk;
+  member.withdrawn.clear();
+  [...member.months].forEach(k => {
+    if (keyToInt(k) >= keyToInt(nk)) member.withdrawn.add(k);
+  });
+  if (member.withdrawn.size === 0) member.withdrawn.add(nk);
+
+  renderMemberTable();
+  renderWithdrawPanel();
+  renderWithdrawHistory();
+  showToast(`${member.name}님 ${y}년 ${mo}월부터 탈퇴 처리 완료`, true);
+  saveState();
+}
+
+function renderWithdrawHistory() {
+  const tbody = document.getElementById('withdrawHistoryBody');
+  if (!tbody) return;
+  const withDrawn = members.filter(m => m.withdrawFrom);
+  if (!withDrawn.length) {
+    tbody.innerHTML=`<tr><td colspan="7"><div class="empty-state" style="padding:28px 0"><span class="emoji" style="font-size:26px;display:block;margin-bottom:8px">📋</span>탈퇴 처리 내역이 없습니다</div></td></tr>`;
+    return;
+  }
+  const etColor={
+    '경영리더(임원)':{bg:'rgba(180,83,9,0.12)',color:'#b45309',border:'rgba(180,83,9,0.25)'},
+    '쇼호스트(자유직)':{bg:'rgba(59,111,217,0.1)',color:'#3b6fd9',border:'rgba(59,111,217,0.22)'},
+    '기타':{bg:'rgba(217,58,90,0.08)',color:'#d93a5a',border:'rgba(217,58,90,0.22)'},
+    '정규직':{bg:'rgba(100,95,90,0.08)',color:'#57534e',border:'rgba(100,95,90,0.18)'},
+  };
+  let idx=1, html='';
+  withDrawn.forEach(m => {
+    const [y,mo] = m.withdrawFrom.split('-');
+    const et=m.emptype||'정규직'; const c=etColor[et]||etColor['정규직'];
+    const etBadge=`<span style="font-size:10px;font-weight:700;padding:2px 9px;border-radius:10px;background:${c.bg};color:${c.color};border:1px solid ${c.border};white-space:nowrap">${et}</span>`;
+    html+=`<tr>
+      <td class="mono">${idx++}</td>
+      <td class="mono">${m.sabun}</td>
+      <td><strong>${m.name}</strong></td>
+      <td style="font-size:12px">${m.dept}</td>
+      <td>${etBadge}</td>
+      <td class="mono" style="font-size:11px;white-space:nowrap">${m.withdrawAppliedAt||'-'}</td>
+      <td><span style="font-size:13px;font-weight:700;color:var(--danger)">${y}년 ${mo}월부터</span></td>
+    </tr>`;
+  });
+  tbody.innerHTML=html;
+}
+
+/* ══════════════════════════════════════
+   EXPORT GRID
+══════════════════════════════════════ */
+function renderExportGrid() {
+  const allKeys=new Set();
+  members.forEach(mb=>mb.months.forEach(k=>allKeys.add(k)));
+  const byYear={};
+  allKeys.forEach(k=>{ const[y]=k.split('-'); (byYear[y]=byYear[y]||[]).push(k); });
+
+  const grid=document.getElementById('exportMonthGrid');
+  grid.innerHTML='';
+  if (!allKeys.size) { grid.innerHTML='<p style="color:var(--muted);font-size:13px">등록된 회원이 없습니다.</p>'; renderExportPreview(); return; }
+
+  Object.keys(byYear).sort().forEach(yr=>{
+    const label=document.createElement('div');
+    label.style.cssText='grid-column:1/-1;font-size:12px;font-weight:700;color:var(--accent);padding:4px 0 2px;font-family:"IBM Plex Mono",monospace;letter-spacing:1px';
+    label.textContent=yr+'년';
+    grid.appendChild(label);
+    byYear[yr].sort((a,b)=>keyToInt(a)-keyToInt(b)).forEach(key=>{
+      const [,mo]=key.split('-');
+      // active members for this key (excluding withdrawn)
+      const cnt=members.filter(mb=>{
+        if (!mb.months.has(key)) return false;
+        if (!mb.withdrawn.size) return true;
+        const wMin=Math.min(...[...mb.withdrawn].map(keyToInt));
+        return keyToInt(key)<wMin;
+      }).length;
+      const total=members.filter(mb=>mb.months.has(key)).length;
+      const isSel=expSelected.has(key);
+      const div=document.createElement('div');
+      div.className='export-month-card'+(isSel?' selected':'');
+      div.innerHTML=`<div class="emc-month">${mo}월</div><div class="emc-count">${cnt}명 <span style="color:var(--muted);font-size:10px">(/${total})</span></div><div class="emc-check">✓</div>`;
+      div.onclick=()=>{ expSelected.has(key)?expSelected.delete(key):expSelected.add(key); saveState(); renderExportGrid(); };
+      grid.appendChild(div);
+    });
+  });
+  renderExportPreview();
+}
+
+function renderExportPreview() {
+  const fee=getFee();
+  const row=document.getElementById('exportPreviewRow');
+  const btn=document.getElementById('previewBtn');
+  if (!expSelected.size) { row.innerHTML='<span class="ep-empty">출력할 월을 위에서 선택하세요</span>'; btn.disabled=true; return; }
+  const sorted=[...expSelected].sort((a,b)=>keyToInt(a)-keyToInt(b));
+  row.innerHTML=sorted.map(key=>{
+    const [y,mo]=key.split('-');
+    const cnt=members.filter(mb=>{ if(!mb.months.has(key))return false; if(!mb.withdrawFrom)return true; return keyToInt(key)<keyToInt(mb.withdrawFrom); }).length;
+    return `<span class="ep-chip">${y}.${mo}월 · ${cnt}명</span>`;
+  }).join('');
+  btn.disabled=false;
+}
+
+function selectAllExportMonths() { members.forEach(mb=>mb.months.forEach(k=>expSelected.add(k))); saveState(); renderExportGrid(); }
+function clearExportMonths()     { expSelected.clear(); saveState(); renderExportGrid(); }
+
+function closePreview() {
+  document.getElementById('previewModal').style.display='none';
+}
+
+function showPreview() {
+  if (!expSelected.size) return;
+  const fee=getFee();
+  const group=document.getElementById('groupName').value||'커머스 계';
+  const EMP_TYPES=['경영리더(임원)','정규직','쇼호스트(자유직)','기타'];
+  const sortedKeys=[...expSelected].sort((a,b)=>keyToInt(a)-keyToInt(b));
+
+  const etColor={
+    '경영리더(임원)':{bg:'rgba(180,83,9,0.12)',color:'#b45309',border:'rgba(180,83,9,0.25)'},
+    '쇼호스트(자유직)':{bg:'rgba(59,111,217,0.1)',color:'#3b6fd9',border:'rgba(59,111,217,0.22)'},
+    '기타':{bg:'rgba(217,58,90,0.08)',color:'#d93a5a',border:'rgba(217,58,90,0.22)'},
+    '정규직':{bg:'rgba(100,95,90,0.08)',color:'#57534e',border:'rgba(100,95,90,0.18)'},
+  };
+
+  let html='';
+  sortedKeys.forEach(key=>{
+    const [yr,mo]=key.split('-');
+    const month=parseInt(mo);
+    const monthMembers=members.filter(mb=>{
+      if (!mb.months.has(key)) return false;
+      if (!mb.withdrawFrom) return true;
+      return keyToInt(key)<keyToInt(mb.withdrawFrom);
+    });
+    const total=monthMembers.length*fee;
+    const usedTypes=EMP_TYPES.filter(et=>monthMembers.some(m=>(m.emptype||'정규직')===et));
+
+    html+=`
+    <div style="margin-bottom:32px;">
+      <div style="font-size:15px;font-weight:800;color:#1f1f1f;margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid #3b6fd9;">
+        ■ ${yr}년 ${month}월 급여공제 현황 &nbsp;<span style="font-size:11px;color:#6b6560;font-weight:400">단위: 원</span>
+      </div>
+
+      <!-- 요약표 -->
+      <table style="width:100%;border-collapse:collapse;margin-bottom:16px;font-size:13px;">
+        <thead>
+          <tr style="background:#ebe7df;">
+            <th style="padding:8px 12px;text-align:left;border:1px solid #ddd8ce;color:#6b6560;font-size:11px;">구 분</th>
+            <th style="padding:8px 12px;text-align:left;border:1px solid #ddd8ce;color:#6b6560;font-size:11px;">항목</th>
+            <th style="padding:8px 12px;text-align:right;border:1px solid #ddd8ce;color:#6b6560;font-size:11px;">인원</th>
+            <th style="padding:8px 12px;text-align:right;border:1px solid #ddd8ce;color:#6b6560;font-size:11px;">금액</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${usedTypes.map(et=>{
+            const g=monthMembers.filter(m=>(m.emptype||'정규직')===et);
+            return `<tr style="background:#faf8f5;">
+              <td style="padding:8px 12px;border:1px solid #ddd8ce;color:#1f1f1f;">피트니스 등록</td>
+              <td style="padding:8px 12px;border:1px solid #ddd8ce;color:#1f1f1f;">${et}</td>
+              <td style="padding:8px 12px;border:1px solid #ddd8ce;text-align:right;">${g.length}명</td>
+              <td style="padding:8px 12px;border:1px solid #ddd8ce;text-align:right;">₩${fmt(g.length*fee)}</td>
+            </tr>`;
+          }).join('')}
+          <tr style="background:#ebe7df;font-weight:700;">
+            <td colspan="2" style="padding:8px 12px;border:1px solid #ddd8ce;">총 계</td>
+            <td style="padding:8px 12px;border:1px solid #ddd8ce;text-align:right;">${monthMembers.length}명</td>
+            <td style="padding:8px 12px;border:1px solid #ddd8ce;text-align:right;color:#b45309;">₩${fmt(total)}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- 상세 명단 -->
+      ${usedTypes.map(et=>{
+        const g=monthMembers.filter(m=>(m.emptype||'정규직')===et);
+        const c=etColor[et]||etColor['정규직'];
+        return `
+        <div style="margin-bottom:14px;">
+          <div style="font-size:12px;font-weight:700;margin-bottom:6px;">
+            <span style="padding:2px 10px;border-radius:8px;background:${c.bg};color:${c.color};border:1px solid ${c.border};">■ 피트니스 공제 — ${et}</span>
+            <span style="font-size:11px;color:#6b6560;margin-left:8px;">1개월: ₩${fmt(fee)}</span>
+          </div>
+          <table style="width:100%;border-collapse:collapse;font-size:12px;">
+            <thead>
+              <tr style="background:#ebe7df;">
+                <th style="padding:7px 10px;text-align:left;border:1px solid #ddd8ce;color:#6b6560;font-size:10px;">소속</th>
+                <th style="padding:7px 10px;text-align:left;border:1px solid #ddd8ce;color:#6b6560;font-size:10px;">사번</th>
+                <th style="padding:7px 10px;text-align:left;border:1px solid #ddd8ce;color:#6b6560;font-size:10px;">성명</th>
+                <th style="padding:7px 10px;text-align:left;border:1px solid #ddd8ce;color:#6b6560;font-size:10px;">부서</th>
+                <th style="padding:7px 10px;text-align:left;border:1px solid #ddd8ce;color:#6b6560;font-size:10px;">직급</th>
+                <th style="padding:7px 10px;text-align:right;border:1px solid #ddd8ce;color:#6b6560;font-size:10px;">금액</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${g.map((m,i)=>`
+              <tr style="background:${i%2===0?'#faf8f5':'#ffffff'};">
+                <td style="padding:7px 10px;border:1px solid #ddd8ce;"></td>
+                <td style="padding:7px 10px;border:1px solid #ddd8ce;font-family:monospace;">${m.sabun}</td>
+                <td style="padding:7px 10px;border:1px solid #ddd8ce;font-weight:600;">${m.name}</td>
+                <td style="padding:7px 10px;border:1px solid #ddd8ce;">${m.dept}</td>
+                <td style="padding:7px 10px;border:1px solid #ddd8ce;">${m.rank}</td>
+                <td style="padding:7px 10px;border:1px solid #ddd8ce;text-align:right;">₩${fmt(fee)}</td>
+              </tr>`).join('')}
+              <tr style="background:#ebe7df;font-weight:700;">
+                <td colspan="5" style="padding:7px 10px;border:1px solid #ddd8ce;">급여공제 계</td>
+                <td style="padding:7px 10px;border:1px solid #ddd8ce;text-align:right;color:#b45309;">₩${fmt(g.length*fee)}</td>
+              </tr>
+              <tr style="background:#ebe7df;font-weight:700;">
+                <td colspan="5" style="padding:7px 10px;border:1px solid #ddd8ce;">${group} 계</td>
+                <td style="padding:7px 10px;border:1px solid #ddd8ce;text-align:right;color:#b45309;">₩${fmt(g.length*fee)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>`;
+      }).join('')}
+    </div>`;
+  });
+
+  document.getElementById('previewBody').innerHTML=html;
+  document.getElementById('previewModal').style.display='block';
+  document.getElementById('previewModal').scrollTop=0;
+}
+
+/* ══════════════════════════════════════
+   EXCEL EXPORT
+══════════════════════════════════════ */
+function exportExcel() {
+  if (!expSelected.size) return;
+  const fee=getFee();
+  const group=document.getElementById('groupName').value||'커머스 계';
+  const EMP_TYPES=['경영리더(임원)','정규직','쇼호스트(자유직)','기타'];
+  const sortedKeys=[...expSelected].sort((a,b)=>keyToInt(a)-keyToInt(b));
+  const wb=XLSX.utils.book_new();
+
+  sortedKeys.forEach(key=>{
+    const [yr,mo]=key.split('-');
+    const month=parseInt(mo);
+    // Only members active this month (not yet withdrawn)
+    const monthMembers=members.filter(mb=>{
+      if (!mb.months.has(key)) return false;
+      if (!mb.withdrawn.size) return true;
+      const wMin=Math.min(...[...mb.withdrawn].map(keyToInt));
+      return keyToInt(key)<wMin;
+    });
+    const total=monthMembers.length*fee;
+    const ws_data=[];
+    const merges=[];
+
+    ws_data.push([`■ ${yr}년 ${month}월 급여공제 현황`,'','','','','','']);
+    merges.push({s:{r:0,c:0},e:{r:0,c:6}});
+    ws_data.push(['','','','','단위: 원','','']);
+    ws_data.push(['구 분','','인 원','금 액','비고','','']);
+    merges.push({s:{r:2,c:0},e:{r:2,c:1}});
+
+    const usedTypes=EMP_TYPES.filter(et=>monthMembers.some(m=>(m.emptype||'정규직')===et));
+    usedTypes.forEach(et=>{ const g=monthMembers.filter(m=>(m.emptype||'정규직')===et); ws_data.push(['피트니스 등록',et,g.length,g.length*fee,'','','']); });
+
+    const tRow=ws_data.length;
+    ws_data.push(['총 계','',monthMembers.length,total,'','','']);
+    merges.push({s:{r:tRow,c:0},e:{r:tRow,c:1}});
+    ws_data.push(['','','','','','','']);
+
+    usedTypes.forEach(et=>{
+      const g=monthMembers.filter(m=>(m.emptype||'정규직')===et);
+      const sub=g.length*fee;
+      const sr=ws_data.length;
+      ws_data.push([`■ 피트니스 공제 — ${et}`,'','','','','','']);
+      merges.push({s:{r:sr,c:0},e:{r:sr,c:6}});
+      ws_data.push(['','','','','','','']);
+      ws_data.push([`1개월 : ${fmt(fee)}원`,'','','','','','(단위 : 원)']);
+      ws_data.push(['소 속','사번','성명','부서','직급','금액','비고']);
+      g.forEach(m=>ws_data.push(['',m.sabun,m.name,m.dept,m.rank,fee,'']));
+      ws_data.push(['','','','급여공제 계','',sub,'']);
+      ws_data.push([`${group} 계`,'','','','',sub,'']);
+      ws_data.push(['','','','','','','']);
+    });
+
+    const ws=XLSX.utils.aoa_to_sheet(ws_data);
+    ws['!cols']=[{wch:18},{wch:16},{wch:10},{wch:20},{wch:10},{wch:12},{wch:12}];
+    ws['!merges']=merges;
+    XLSX.utils.book_append_sheet(wb,ws,`${yr}.${month}월 급여공제`);
+  });
+
+  const first=sortedKeys[0].split('-'), last=sortedKeys[sortedKeys.length-1].split('-');
+  const range=sortedKeys.length===1?`${first[0]}년_${first[1]}월`:`${first[0]}년_${first[1]}월~${last[0]}년_${last[1]}월`;
+  XLSX.writeFile(wb,`급여공제현황_${range}.xlsx`);
+  showToast('엑셀 파일이 생성되었습니다!', false);
+}
+
+/* ══════════════════════════════════════
+   TOAST
+══════════════════════════════════════ */
+function showToast(msg, isRed=false) {
+  const t=document.getElementById('toast');
+  t.textContent=(isRed?'🚪 ':'✅ ')+msg;
+  t.className='show'+(isRed?' red':'');
+  setTimeout(()=>t.className='',3200);
+}
+
+/* ══════════════════════════════════════
+   INIT
+══════════════════════════════════════ */
+function init() {
+  const loaded = loadState();
+  const base = getBaseYear();
+  if (!loaded) {
+    regYear = base;
+    wdYear  = base;
+  } else {
+    if (regYear == null || regYear < base || regYear > base + 2) regYear = base;
+    if (wdYear == null || wdYear < base || wdYear > base + 2) wdYear = base;
+  }
+  updateYearDisplay('reg');
+  buildMonthPills('reg');
+  renderMemberTable();
+  onEmptypeChange();
+}
+
+document.getElementById('monthlyFee').addEventListener('input', ()=>{ updateRegHint(); renderMemberTable(); saveState(); });
+document.getElementById('year').addEventListener('input', ()=>{ regYear=getBaseYear(); wdYear=getBaseYear(); updateYearDisplay('reg'); buildMonthPills('reg'); saveState(); });
+['in_sabun','in_name','in_dept'].forEach(id=>{ document.getElementById(id).addEventListener('keydown',e=>{ if(e.key==='Enter') addMember(); }); });
+
+init();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
